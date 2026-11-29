@@ -1,9 +1,9 @@
-# Render Blueprint (Week 7).
+# Render Blueprint.
 #
 # Render runs buildCommand on every deploy, so the data is regenerated and the
 # model retrained in the cloud — your local model.joblib is never uploaded.
 # That is also why STUDENT_SEED has to be set here: without it the deployed
-# service would be trained on a different cohort than the one you audited.
+# service would be trained on a different cohort than the one audited.
 services:
   - type: web
     name: claims-risk-api
@@ -18,4 +18,4 @@ services:
       - key: HIGH_COST_THRESHOLD_USD
         value: "25000"
       - key: STUDENT_SEED
-        value: "4"           # assigned seed
+        value: "4"

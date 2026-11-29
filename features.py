@@ -1,23 +1,10 @@
 """
-WEEK 3 STARTER — build the member-level feature table, then audit it.
+Build the member-level feature table from claims and audit each column for leakage.
 
-`data/claims.csv` has one row per claim. A model needs one row per *member*.
-This file is where you do that roll-up yourself, and then decide which of the
-resulting columns you are actually allowed to feed a model.
+Keeps approved claims, aggregates them to one row per member, adds the
+is_high_cost label and writes data/member_features.csv.
 
-Fill in every section marked TODO. When you run this file it should:
-  1. Load data/members.csv and data/claims.csv
-  2. Keep only claims that were actually approved
-  3. Aggregate claims to one row per member
-  4. Attach the is_high_cost label
-  5. Write data/member_features.csv
-  6. Print your feature audit
-
-Run:
     python features.py
-
-Check your work:
-    pytest tests/test_features.py -v
 """
 
 import pandas as pd
@@ -29,8 +16,7 @@ MEMBERS_PATH = Path("data/members.csv")
 CLAIMS_PATH = Path("data/claims.csv")
 OUT_PATH = Path("data/member_features.csv")
 
-# Every non-identifier column your feature table will contain once you finish
-# build_member_features() and add_label(). You will classify each one below.
+# Every non-identifier column in the feature table, classified in FEATURE_AUDIT.
 AUDITABLE_COLUMNS = [
     "age_bucket",
     "sex",
@@ -51,28 +37,12 @@ AUDITABLE_COLUMNS = [
 
 VALID_VERDICTS = ("safe", "leaky", "debatable", "not_a_feature")
 
-# ---------------------------------------------------------------------------
-# TODO 4 — the feature audit.
-#
-# For EVERY column in AUDITABLE_COLUMNS, replace the ("TODO", "") placeholder
-# with your verdict and a one-line justification:
-#
-#   "safe"           observable at prediction time, safe to use as an input
-#   "leaky"          a restatement of the outcome; using it is cheating
-#   "debatable"      observable in principle, but arguably inside the outcome
-#                    window — say what your position is and why
-#   "not_a_feature"  real column, but not a model input (id, date, the label
-#                    itself, ...)
-#
-# The test suite will not accept an empty justification, and it will not accept
-# a column in your model feature list that can reproduce the label on its own.
-# The question to ask for each column is always the same one:
-#
-#     "On the day I need this prediction, do I already know this number?"
-#
-# A prediction is made to decide who to reach out to BEFORE the plan year's
-# spending happens. Keep that timeline in mind.
-# ---------------------------------------------------------------------------
+# Verdict and justification for each column, judged by one question: "On the day
+# I need this prediction, do I already know this number?"
+#   "safe"           observable at prediction time
+#   "leaky"          a restatement of the outcome
+#   "debatable"      observable in principle, but arguably inside the outcome window
+#   "not_a_feature"  real column, but not a model input
 FEATURE_AUDIT: dict[str, tuple[str, str]] = {
     "age_bucket": ("safe", "Part of the client data, precursor information to be a client. Known at enrollment before the year begins"),
     "sex": ("safe", "Part of the client data, precursor information to be a client. Known at enrollment before the year begins"),
@@ -86,14 +56,14 @@ FEATURE_AUDIT: dict[str, tuple[str, str]] = {
     "total_plan_paid_cents": ("leaky", "Directly the plan paid by the members themselves -> could be a restatement of the outcome of the cost of the individua"),
     "total_oop_cents": ("leaky", "Directly the plan paid by the members themselves -> could be a restatement of the outcome of the cost of the individua"),
     "unique_diagnosis_codes": ("debatable", "could be a signal for their health condition, however it only shows what has been seen this year. Last year's data should be a stronger signal. Would lean toward excluding in the model, as it doesn't entirely give a strong signal for our model due the possibility of incomplete the weight of each possible diagnosis (not all codes are weighted equally) "),
-    "inpatient_claims": ("safe", "would be good to use, as inpatient care (i.e hospital visits) are generally high-cost and thus having a count of these claims is a strong signal we can use for the model"),
-    "has_specialty_drug": ("safe", "modeled as a boolean value, specialty drugs is generally more expensive thus could be a useful signal for an individual being more expensive"),
+    "inpatient_claims": ("debatable", "would be good to use, as inpatient care (i.e hospital visits) are generally high-cost and thus having a count of these claims is a strong signal we can use for the model"),
+    "has_specialty_drug": ("debatable", "modeled as a boolean value, specialty drugs is generally more expensive thus could be a useful signal for an individual being more expensive"),
     "is_high_cost": ("not_a_feature", "this is the label we are trying to predict; it can't be known on prediction day, so it can never be an input."),
 }
 
 
 def load_raw() -> tuple[pd.DataFrame, pd.DataFrame]:
-    """Load the two source tables. Given to you — nothing to do here."""
+    """Load the members and claims tables, generating them if missing."""
     if not CLAIMS_PATH.exists() or not MEMBERS_PATH.exists():
         print("Source CSVs not found — running the generator first.")
         from generate_claims_data import generate
@@ -103,50 +73,16 @@ def load_raw() -> tuple[pd.DataFrame, pd.DataFrame]:
 
 
 def approved_claims(claims: pd.DataFrame) -> pd.DataFrame:
-    """
-    TODO 1 — return only the claims that were approved.
-
-    Denied claims were submitted but never paid. Look at the
-    `adjudication_status` column and decide what belongs in a feature table
-    that is supposed to describe care the plan actually paid for.
-
-    Roughly 8% of claims are denied, so this line changes your numbers.
-    """
+    """Keep only approved claims; denied claims were never paid by the plan."""
     approvedClaims = claims[claims["adjudication_status"] == "approved"]
     return approvedClaims
-    #raise NotImplementedError("Implement approved_claims()")
 
 
 def build_member_features(members: pd.DataFrame, claims: pd.DataFrame) -> pd.DataFrame:
     """
-    TODO 2 — aggregate claims to one row per member and merge onto `members`.
+    Aggregate claims to one row per member, merged onto `members`.
 
-    Return a DataFrame with one row per member in `members` and these columns
-    (names matter — the tests check them):
-
-        member_id
-        age_bucket, sex, region, plan_year_start, plan_year_end   (from members)
-        total_claims             count of claims
-        medical_claims           count where is_pharmacy is False
-        pharmacy_claims          count where is_pharmacy is True
-        specialty_drug_fills     count where is_specialty_drug is True
-        total_billed_cents       sum of billed_cents
-        total_allowed_cents      sum of allowed_cents
-        total_plan_paid_cents    sum of plan_paid_cents
-        total_oop_cents          sum of out_of_pocket_cents
-        unique_diagnosis_codes   number of distinct non-empty diagnosis_code
-        inpatient_claims         count where claim_type == "Institutional"
-        has_specialty_drug       True if any claim is a specialty drug
-
-    Hints:
-      - df.groupby("member_id").agg(new_name=("source_col", "how"), ...)
-      - "how" can be a string ("count", "sum") or a lambda for the trickier ones
-        (nunique on non-empty strings, any, boolean counts)
-      - .reset_index() after groupby, then members.merge(agg, on="member_id",
-        how="left")
-      - Think about members with zero approved claims. A left merge leaves NaN
-        for them. Should their total_claims be NaN, or 0? Whatever you choose,
-        the column dtypes should still be numeric.
+    Members with no approved claims keep a row, with zero counts and amounts.
     """
     groupedClaims = claims.groupby("member_id").agg(total_claims=("claim_id", "count"), total_billed_cents=("billed_cents", "sum")
                                                     ,total_allowed_cents=("allowed_cents", "sum"), total_plan_paid_cents=("plan_paid_cents", "sum")
@@ -164,40 +100,22 @@ def build_member_features(members: pd.DataFrame, claims: pd.DataFrame) -> pd.Dat
     groupedMembers[count_and_money] = groupedMembers[count_and_money].fillna(0).astype(int)
     groupedMembers["has_specialty_drug"] = groupedMembers["has_specialty_drug"].fillna(False).astype(bool)
     return groupedMembers
-    # raise NotImplementedError("Implement build_member_features()")
 
 
 def add_label(features: pd.DataFrame) -> pd.DataFrame:
-    """
-    TODO 3 — add the `is_high_cost` column (int 0/1).
-
-    A member is high-cost when their plan-paid total for the year exceeds the
-    threshold. Use HIGH_COST_THRESHOLD_CENTS (not the dollar constant — the
-    columns are in cents).
-
-    Write the one line that creates the label, then look hard at which column
-    you just used. You will need that thought in TODO 4.
-    """
+    """Add is_high_cost (0/1): plan-paid total over the threshold, in cents."""
     features["is_high_cost"] = (features["total_plan_paid_cents"] > HIGH_COST_THRESHOLD_CENTS).astype(int)
     return features
-    #raise NotImplementedError("Implement add_label()")
 
 
 def model_features() -> list[str]:
-    """
-    TODO 5 — return the list of column names you will actually train on.
-
-    Derive it from FEATURE_AUDIT rather than typing a list by hand, so that
-    changing a verdict above changes what the model sees. Decide for yourself
-    whether "debatable" columns are in or out, and be ready to defend it.
-    """
-    debatableAccepted = ["total_claims", "specialty_drug_fills"]
+    """Columns the model trains on: every "safe" column plus the accepted debatable ones."""
+    debatableAccepted = ["total_claims", "specialty_drug_fills", "inpatient_claims", "has_specialty_drug"]
     featureList = [] + debatableAccepted
     for features in FEATURE_AUDIT:
         if FEATURE_AUDIT[features][0] == "safe":
             featureList.append(features)
     return featureList
-    # raise NotImplementedError("Implement model_features()")
 
 
 def print_audit() -> None:
