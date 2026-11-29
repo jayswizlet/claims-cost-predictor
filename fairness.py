@@ -28,7 +28,7 @@ RANDOM_STATE = 42
 PROTECTED_COLUMNS = ["sex", "age_bucket"]
 DECISION_THRESHOLD = 0.15  # keep in sync with evaluate.CHOSEN_THRESHOLD
 
-ASSESSMENT = """\
+ASSESSMENT = """
 Sex passes the four-fifths rule (disparate impact 0.941; F flagged 11.7%, M 11.0%).
 
 Age fails it badly. Members aged 60-64 are flagged 21.5% of the time against 5.4% for

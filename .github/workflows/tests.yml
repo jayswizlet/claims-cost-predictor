@@ -33,35 +33,6 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements-dev.txt
 
-      # -------------------------------------------------------------------
-      # TODO (Week 1) — this step is yours. Make it run the test suite.
-      #
-      # The tests in this repo are written with **pytest**. The step above has
-      # already installed it (it comes in requirements-dev.txt), so by the time
-      # this step runs it is there and ready to use.
-      #
-      # `run:` executes a shell command on the CI machine — the same command
-      # you would type in your own terminal. Work out what that command is from
-      # the pytest documentation rather than from us:
-      #
-      #   How to invoke pytest
-      #     https://docs.pytest.org/en/stable/how-to/usage.html
-      #
-      # Two more pages worth your time while you are there, because you will
-      # be living in this tool for the next seven weeks:
-      #
-      #   How pytest finds your tests — why the files are named test_*.py and
-      #   the functions test_*, and what happens if you rename them
-      #     https://docs.pytest.org/en/stable/explanation/goodpractices.html
-      #
-      #   Controlling what pytest prints — useful when a CI log is all you have
-      #   to debug from, which is most of the time
-      #     https://docs.pytest.org/en/stable/how-to/output.html
-      #
-      # Replace both lines below, commit on a branch, and open a PR. The check
-      # runs on the PR itself, so you will see whether you got it right before
-      # anything reaches main.
-      # -------------------------------------------------------------------
       # model.joblib and data/ are gitignored, so build them here the same way
       # Render does. Without this every model-dependent test would skip.
       - name: Generate data and train the model
