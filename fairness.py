@@ -36,15 +36,15 @@ Age fails it badly. Members aged 60-64 are flagged 21.5% of the time against 5.4
 2.5% to 10.7% across the same buckets, and the share of members on a specialty drug goes
 from 7.6% to 29.3%.
 
-Blinding the model to age doesn't fix it (0.250 with age, 0.256 without), because claims
-features such as specialty drug use carry most of the age signal. Removing the column
-hides the attribute without changing who gets flagged.
+Retraining without age and sex doesn't fix it: the age ratio barely moves (0.250 with
+them, 0.256 without), likely because claims features such as specialty drug use still
+carry age signal. The sex ratio drops from 0.941 to 0.864, which still passes.
 
 For care-management outreach, catching the members who will need help matters more than
-equal flag rates, and the catch rate (TPR) is 0.94 or higher in every age group, so the
-model isn't systematically missing any age band. Equal flag rates would mean either
-under-calling older members who will need help or calling many more younger members who
-won't.
+equal flag rates, and the catch rate (TPR) is at least 0.936 in every age group (lowest
+for 50-59), so this audit shows no age band being missed far more than the others.
+Equal flag rates would mean either under-calling older members who will need help or
+calling many more younger members who won't.
 
 Caveats: the youngest groups hold few high-cost members (about 8 in 18-29 and 17 in
 30-39), so their rates are noisy. The audit also scores all 2,000 members, including the
