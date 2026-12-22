@@ -20,7 +20,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      # 3.11 is what SETUP.md asks for locally; the pinned numpy and
+      # 3.11 is what the README asks for locally; the pinned numpy and
       # scikit-learn have no wheels for 3.13.
       - uses: actions/setup-python@v5
         with:
