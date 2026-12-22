@@ -1,5 +1,7 @@
 # Healthcare Claims Cost Predictor
 
+**Live API docs:** [claims-risk-api-mc0u.onrender.com/docs](https://claims-risk-api-mc0u.onrender.com/docs) (free tier — first request may take ~30s to wake up).
+
 This project predicts which health plan members are likely to cost their plan more than $25,000 in a year, so a care management team can contact them. It trains a random forest on claims data, audits it for leakage and fairness, and serves it through a REST API.
 
 All data is synthetic. The repo contains no patient information.
